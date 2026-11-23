@@ -411,7 +411,7 @@ function BoardContent({ initialObjects, initialError = null }: BoardProps) {
   async function handleReorderChecklist(objectId: string, parentId: string | null, ids: string[]) {
     const previous = objects.find((object) => object.id === objectId);
     if (!previous) return;
-    const updatedChecklist = previous.checklist.map((item) => { const index = ids.indexOf(item.id); return index >= 0 ? { ...item, position: index } : item; });
+    const updatedChecklist = withDerivedCompletion(previous.checklist.map((item) => { const index = ids.indexOf(item.id); return index >= 0 ? { ...item, parentId, position: index } : item; }));
     setObjects((items) => items.map((object) => object.id === objectId ? { ...object, checklist: updatedChecklist, nextAction: deriveNextAction(updatedChecklist) } : object));
     try { await reorderChecklistItemsAction({ objectId, parentId, orderedItemIds: ids }); refreshActivity(objectId); } catch { setObjects((items) => items.map((object) => object.id === objectId ? previous : object)); throw new Error("Could not reorder the checklist."); }
   }

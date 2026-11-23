@@ -143,6 +143,39 @@ describe("hierarchical checklist persistence", () => {
     expect(top.map((i) => [i.id, i.position])).toEqual([[a.id, 0], [c.id, 1]]);
   });
 
+  it("moves a child to another parent, normalizes positions and derives completion", async () => {
+    const object = await createObject({ title: "Versions" });
+    const a = await createChecklistItem(object.id, "V2.2");
+    const b = await createChecklistItem(object.id, "V2.3");
+    const done = await createChecklistItem(object.id, "Finished", a.id);
+    const moved = await createChecklistItem(object.id, "Redesign", a.id);
+    const remaining = await createChecklistItem(object.id, "Remaining", a.id);
+    const existing = await createChecklistItem(object.id, "Existing", b.id);
+    await updateChecklistItem(done.id, true);
+    await updateChecklistItem(remaining.id, true);
+    await updateChecklistItem(existing.id, true);
+    await reorderChecklistItems(object.id, b.id, [moved.id, existing.id]);
+    const result = (await getObject(object.id))!;
+    expect(result.checklist.filter((i) => i.parentId === a.id).map((i) => [i.id, i.position])).toEqual([[done.id, 0], [remaining.id, 1]]);
+    expect(result.checklist.filter((i) => i.parentId === b.id).map((i) => [i.id, i.position])).toEqual([[moved.id, 0], [existing.id, 1]]);
+    expect(result.checklist.find((i) => i.id === a.id)!.completed).toBe(true);
+    expect(result.checklist.find((i) => i.id === b.id)!.completed).toBe(false);
+    expect(result.nextAction).toBe("Redesign");
+  });
+
+  it("rejects cross-object moves, cycles, grandchildren and missing destination siblings", async () => {
+    const object = await createObject({ title: "A" });
+    const other = await createObject({ title: "B" });
+    const parent = await createChecklistItem(object.id, "Parent");
+    const child = await createChecklistItem(object.id, "Child", parent.id);
+    const foreign = await createChecklistItem(other.id, "Foreign");
+    await expect(reorderChecklistItems(object.id, parent.id, [child.id, foreign.id])).rejects.toThrow();
+    await expect(reorderChecklistItems(object.id, parent.id, [child.id, parent.id])).rejects.toThrow();
+    await expect(reorderChecklistItems(object.id, child.id, [parent.id])).rejects.toThrow();
+    await expect(reorderChecklistItems(object.id, parent.id, [])).rejects.toThrow();
+    expect((await getObject(object.id))!.checklist.find((i) => i.id === child.id)!.parentId).toBe(parent.id);
+  });
+
   it("reorders only within a sibling group", async () => {
     const object = await createObject({ title: "Desk" });
     const parent = await createChecklistItem(object.id, "Sand");

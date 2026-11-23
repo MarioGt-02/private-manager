@@ -790,20 +790,35 @@ export async function deleteChecklistItem(itemId: string, objectId: string): Pro
 export async function reorderChecklistItems(objectId: string, parentId: string | null, orderedItemIds: string[]): Promise<ChecklistItem[]> {
   const db = getDb();
   const items = await db.transaction(async (tx) => {
-    const rows = await tx
-      .select()
-      .from(checklistItems)
-      .where(and(eq(checklistItems.objectId, objectId), parentId ? eq(checklistItems.parentId, parentId) : isNull(checklistItems.parentId)));
+    await tx.select({ id: objects.id }).from(objects).where(eq(objects.id, objectId)).for("update");
+    const allRows = await tx.select().from(checklistItems).where(eq(checklistItems.objectId, objectId));
+    const rows = allRows.filter((row) => row.parentId === parentId);
+    const incoming = orderedItemIds.filter((id) => !rows.some((row) => row.id === id));
+    const parent = parentId === null ? null : allRows.find((row) => row.id === parentId);
     const [objectRow] = await tx.select().from(objects).where(eq(objects.id, objectId)).limit(1);
-    if (!objectRow || new Set(orderedItemIds).size !== orderedItemIds.length || rows.length !== orderedItemIds.length || rows.some((row) => !orderedItemIds.includes(row.id))) {
+    if (!objectRow || new Set(orderedItemIds).size !== orderedItemIds.length || incoming.length > 1 ||
+        rows.some((row) => !orderedItemIds.includes(row.id)) ||
+        orderedItemIds.some((id) => !allRows.some((row) => row.id === id)) ||
+        (parentId !== null && (!parent || parent.parentId !== null)) ||
+        incoming.some((id) => id === parentId || (parentId !== null && allRows.some((row) => row.parentId === id)))) {
       throw new Error("Invalid checklist ordering.");
     }
     for (const [position, id] of orderedItemIds.entries()) {
-      await tx.update(checklistItems).set({ position, updatedAt: new Date() }).where(eq(checklistItems.id, id));
+      await tx.update(checklistItems).set({ parentId, position, updatedAt: new Date() }).where(eq(checklistItems.id, id));
     }
+    // Close gaps in the source group after moving an item to a different parent.
+    for (const id of incoming) {
+      const source = allRows.find((row) => row.id === id)!;
+      const remaining = allRows.filter((row) => row.parentId === source.parentId && row.id !== id)
+        .sort((a, b) => a.position - b.position);
+      for (const [position, row] of remaining.entries()) {
+        await tx.update(checklistItems).set({ position, updatedAt: new Date() }).where(eq(checklistItems.id, row.id));
+      }
+    }
+    await syncParentCompletion(tx, objectId);
     const all = await tx.select().from(checklistItems).where(eq(checklistItems.objectId, objectId));
     await tx.update(objects).set({ nextAction: deriveNextAction(all), updatedAt: new Date() }).where(eq(objects.id, objectId));
-    return orderedItemIds.map((id) => rows.find((row) => row.id === id)!);
+    return orderedItemIds.map((id) => all.find((row) => row.id === id)!);
   });
   return items.map((item, position) => toChecklistItem({ ...item, position }));
 }

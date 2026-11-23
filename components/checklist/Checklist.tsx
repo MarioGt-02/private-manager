@@ -85,19 +85,26 @@ export function Checklist({ items, disabled, onToggle, onRename, onDelete, onAdd
       setDragOverId(null);
       return;
     }
-    const sourceIndex = siblings.findIndex((s) => s.id === dragId);
-    const targetIndex = siblings.findIndex((s) => s.id === target.id);
-    if (sourceIndex < 0 || targetIndex < 0) {
-      setDragId(null);
-      setDragOverId(null);
+    if (disabled || busy) return;
+    const source = items.find((item) => item.id === dragId);
+    if (!source) return;
+    // Dropping a child onto a different top-level row moves it into that group.
+    const parentId = source.parentId !== null && target.parentId === null
+      ? target.id : target.parentId;
+    if (parentId === source.id || (parentId !== null && parentIds.has(source.id))) {
+      handleDragEnd();
       return;
     }
-    const ids = siblings.map((s) => s.id);
-    const [moved] = ids.splice(sourceIndex, 1);
-    ids.splice(targetIndex, 0, moved);
-    setDragId(null);
-    setDragOverId(null);
-    void perform(() => onReorder(target.parentId, ids));
+    const destination = items.filter((item) => item.parentId === parentId && item.id !== source.id)
+      .sort((a, b) => a.position - b.position);
+    const ids = destination.map((item) => item.id);
+    const targetIndex = ids.indexOf(target.id);
+    // Keep existing same-group drag ordering; insert before a child in another group.
+    const sameGroup = source.parentId === parentId;
+    const originalTargetIndex = siblings.findIndex((item) => item.id === target.id);
+    ids.splice(targetIndex < 0 ? ids.length : sameGroup ? originalTargetIndex : targetIndex, 0, source.id);
+    handleDragEnd();
+    void perform(() => onReorder(parentId, ids));
   }
 
   function handleDragEnd() {
@@ -136,7 +143,7 @@ export function Checklist({ items, disabled, onToggle, onRename, onDelete, onAdd
             onDragStart={() => handleDragStart(item)}
             onDragEnd={handleDragEnd}
             aria-label={`Drag to reorder ${item.title}`}
-            title="Drag to reorder"
+            title="Drag to reorder or move a sub-item to another parent"
             className="flex h-5 w-5 shrink-0 cursor-grab items-center justify-center rounded text-slate-300 hover:bg-slate-100 hover:text-slate-500 active:cursor-grabbing"
           >
             <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
