@@ -96,6 +96,24 @@ describe("Structured draft persistence", () => {
     expect(await getObjectTables(object.id)).toEqual([]);
   });
 
+  it("creates a simple Object with an empty checklist and keeps its nextAction", async () => {
+    const response = await finalize(request({
+      draft: {
+        ...baseDraft,
+        title: "撕掉车顶膜",
+        goal: "把汽车车顶膜撕掉并清理残胶",
+        currentState: "尚未开始",
+        nextAction: "准备好热风枪和除胶剂，找时间把车顶膜撕掉",
+        checklist: [],
+      },
+    }));
+    expect(response.status).toBe(200);
+    const { object } = await response.json();
+    expect(object.title).toBe("撕掉车顶膜");
+    expect(object.checklist).toEqual([]);
+    expect(object.nextAction).toBe("准备好热风枪和除胶剂，找时间把车顶膜撕掉");
+  });
+
   it("persists a scheduled recurrence", async () => {
     const response = await finalize(request({ draft: { ...baseDraft, recurrence: scheduledRecurrence } }));
     expect(response.status).toBe(200);

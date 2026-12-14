@@ -350,7 +350,7 @@ export function normalizeDraft(draft: CreateObjectDraft): NormalizedDraft | null
     checklist.push({ title: parentTitle, completed: item.completed, children });
   }
 
-  if (!title || !goal || !currentState || !nextAction || checklist.length === 0) {
+  if (!title || !goal || !currentState || !nextAction) {
     return null;
   }
 

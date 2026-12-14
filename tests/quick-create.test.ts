@@ -44,7 +44,7 @@ describe("Quick Create schemas", () => {
   it("validates the draft structure (flat and hierarchical checklist)", () => {
     expect(quickCreateResponseSchema.safeParse(validDraft).success).toBe(true);
     expect(quickCreateResponseSchema.safeParse({ ...validDraft, checklist: [{ title: "P", children: [{ title: "C" }] }] }).success).toBe(true);
-    expect(quickCreateResponseSchema.safeParse({ ...validDraft, checklist: [] }).success).toBe(true); // empty checklist is schema-valid; finalize rejects it
+    expect(quickCreateResponseSchema.safeParse({ ...validDraft, checklist: [] }).success).toBe(true); // empty checklist is allowed for simple Objects
     expect(quickCreateResponseSchema.safeParse({ title: "only" }).success).toBe(false);
   });
 

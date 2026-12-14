@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CREATE_OBJECT_SYSTEM_PROMPT } from "@/lib/ai/prompts";
+import { CREATE_OBJECT_SYSTEM_PROMPT, QUICK_CREATE_SYSTEM_PROMPT } from "@/lib/ai/prompts";
+import { REPLAN_PROMPT } from "@/lib/ai/replan";
 
 /**
  * Prompt-only regression tests. These pin the behavioural guidance the AI
@@ -51,5 +52,26 @@ describe("AI create system prompt — Table behavior", () => {
   it("preserves the clarification rule for table population", () => {
     contains("do not ask extra questions merely to populate the table");
     contains("never ask for unknown mileage, costs, specifications or dates just to fill cells");
+  });
+});
+
+describe("AI prompts — checklist checkpoint granularity", () => {
+  it("guards against turning checklists into step-by-step tutorials or micro-motions in AI Create", () => {
+    const prompt = CREATE_OBJECT_SYSTEM_PROMPT.toLowerCase();
+    expect(prompt).toContain("not a how-to guide, tutorial, or step-by-step sop");
+    expect(prompt).toContain("never turn techniques, precautions, tips, or warnings into checklist items");
+    expect(prompt).toContain("never split one continuous hands-on activity into micro-steps");
+    expect(prompt).toContain("0-3 short flat items");
+    expect(prompt).toContain("never use children for simple or single-session objects");
+  });
+
+  it("keeps Quick Create and Replan aligned on checkpoint-level checklists", () => {
+    const quick = QUICK_CREATE_SYSTEM_PROMPT.toLowerCase();
+    expect(quick).toContain("not a step-by-step tutorial, sop, or how-to tips/warnings");
+    expect(quick).toContain("0-3 short flat items");
+
+    const replan = REPLAN_PROMPT.toLowerCase();
+    expect(replan).toContain("not a how-to guide, sop, tips/warnings, or micro-motions");
+    expect(replan).toContain("never use children for simple objects");
   });
 });

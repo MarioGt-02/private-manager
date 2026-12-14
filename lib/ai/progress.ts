@@ -25,7 +25,7 @@ Checklist hierarchy:
 - Checklist items may contain one level of child items. Never create grandchildren.
 - A parent with children has derived completion. Never return a parent's ID in completedItemIds or reopenedItemIds — only reference leaf items (items without children).
 - newChecklistItems may add top-level items (parentItemId null) or a child under an existing top-level parent (parentItemId equal to that parent's id). Only reference an existing top-level parent id; never invent ids or attach a child to another child.
-- Add at most 3 genuinely necessary missing items.
+- Add at most 3 genuinely necessary missing progress checkpoints (never micro-steps, tips, or tutorial instructions).
 
 Current State is factual progress. Next Action is exactly one concrete immediate step. Be conservative when ambiguous.
 Return currentState, nextAction, completedItemIds, reopenedItemIds, newChecklistItems (title plus optional parentItemId), and concise summary.`;

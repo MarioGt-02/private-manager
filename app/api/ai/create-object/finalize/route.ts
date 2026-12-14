@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   if (!normalized) {
     return errorResponse({
       code: "DRAFT_INVALID",
-      message: "The draft must include a title, goal, current state, next action, and at least one checklist item.",
+      message: "The draft must include a title, goal, current state, and next action.",
       requestId,
       feature: FEATURE,
       route: ROUTE,

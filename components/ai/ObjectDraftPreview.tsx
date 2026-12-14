@@ -78,7 +78,6 @@ export function ObjectDraftPreview({
 
   const canCreate =
     [draft.title, draft.goal, draft.currentState, draft.nextAction].every((value) => value.trim()) &&
-    draft.checklist.some((item) => item.title.trim()) &&
     recurrenceValid;
 
   return (
@@ -142,11 +141,21 @@ export function ObjectDraftPreview({
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Checklist</span>
-          <button type="button" disabled={draft.checklist.length >= 20 || isCreating} onClick={addTop} className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-40">
-            + Add item
-          </button>
+          <div className="flex items-center gap-3">
+            {draft.checklist.length > 0 && (
+              <button type="button" disabled={isCreating} onClick={() => updateChecklist([])} className="text-xs font-medium text-slate-400 hover:text-slate-600 disabled:opacity-40">
+                Clear
+              </button>
+            )}
+            <button type="button" disabled={draft.checklist.length >= 20 || isCreating} onClick={addTop} className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-40">
+              + Add item
+            </button>
+          </div>
         </div>
 
+        {draft.checklist.length === 0 ? (
+          <p className="text-xs text-slate-400">Optional — leave empty for a simple single-session Object.</p>
+        ) : (
         <ul className="space-y-1">
           {draft.checklist.map((item, index) => (
             <li key={index}>
@@ -198,6 +207,7 @@ export function ObjectDraftPreview({
             </li>
           ))}
         </ul>
+        )}
       </div>
 
       <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white py-3">

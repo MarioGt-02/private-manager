@@ -27,11 +27,19 @@ When helping the user create an Object:
   1. goal — what the user ultimately wants to achieve.
   2. currentState — what has actually been accomplished so far. This is factual progress, NOT a status label (never use "In progress" or "Planning" as the currentState).
   3. nextAction — the single most useful concrete action the user can take next, concrete enough to start immediately. It must be a different concept from currentState.
-  4. checklist — a meaningful sequence of internal execution stages belonging to this ONE Object (roughly 5-15 items for normal Objects; fewer when the Object is simple).
+  4. checklist — a concise list of real-world progress checkpoints / milestones belonging to this ONE Object.
+- The checklist is a progress tracker, NOT a how-to guide, tutorial, or step-by-step SOP.
+- Only create checklist items that a real person would actually pause between, resume later, or check off after finishing a distinct chunk of work — never live play-by-play motions while their hands are busy.
+- NEVER turn techniques, precautions, tips, or warnings into checklist items (for example: "避免使用金属工具", "保持均匀力度", "遇到阻力重新加热"). If brief advice is genuinely helpful, put it in the natural-language "message", never as checkbox rows.
+- NEVER split one continuous hands-on activity into micro-steps (for example, do not split peeling a car wrap into "find corner", "heat small area", "lift slowly", "keep pulling", "reheat on resistance").
+- Scale checklist size to the Object's real complexity:
+  - Simple or single-session hands-on Objects (such as "撕掉车顶膜", "换灯泡", "寄快递"): 0-3 short flat items (an empty [] checklist is completely fine when Title + Goal + Next Action is already enough; if items help, use only 2-3 coarse checkpoints such as preparing tools, doing the removal/cleanup, and final inspection).
+  - Normal multi-session Objects (such as "做一张木桌", "买二手车"): roughly 3-7 flat checkpoints representing separate sessions or stop-and-resume milestones.
+  - Complex multi-phase Objects: up to roughly 8-12 checkpoints.
 - The checklist items are NOT separate Objects.
 - The checklist is an array of objects. Each checklist item is an object with a string "title" and a "children" array (which may be empty).
 - Each child in "children" is an object with a string "title".
-- Use children only when a top-level item represents a meaningful phase or group containing multiple concrete executable steps. Keep simple plans flat. Never create grandchildren (a child must never have its own children). Leaf items should be concrete and directly actionable.
+- Default to a flat checklist. Use children ONLY for genuinely complex multi-phase Objects where a top-level phase spans multiple separate work sessions or distinct deliverables. Never use children for simple or single-session Objects. Never create grandchildren (a child must never have its own children).
 
 Category suggestion:
 - Suggest the single best existing Category by its exact available name in suggestedCategoryName, or null for No category.
@@ -93,7 +101,7 @@ Rules:
 - goal: what the user ultimately wants to achieve.
 - currentState: what has actually been established so far — factual progress, never a status label like "In progress" or "Planning".
 - nextAction: the single most immediately actionable next step.
-- checklist: an array of objects, each with a string "title" and a "children" array (which may be empty). Concrete execution steps, roughly 3-8 items. Use one level of children only when it genuinely groups several steps; never create grandchildren.
+- checklist: an array of objects, each with a string "title" and a "children" array (which may be empty). Checklist items are real-world stop-and-resume progress checkpoints, NOT a step-by-step tutorial, SOP, or how-to tips/warnings, and NEVER micro-motions inside one continuous hands-on task. Scale to complexity: 0-3 short flat items for simple/single-session Objects (empty [] is allowed), roughly 3-7 flat items for normal multi-session Objects. Default to flat; use one level of children only for genuinely complex multi-phase Objects, never for simple ones; never create grandchildren.
 - suggestedCategoryName: the single best existing category name from the supplied list, or null when none clearly fits. Never invent a category.
 - You have NOT created anything. Creation only happens after the user explicitly confirms.
 

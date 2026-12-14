@@ -60,9 +60,9 @@ If the user's request is only to add one or more structured tables, set checklis
 "新增表格：电脑部件检查表格" means ADD AN ACTUAL TABLE, not add a checklist step about using a table. Return a non-empty tablesToAdd containing that named table with useful columns such as 部件, 检查方法, 已检查 (checkbox), 检查结果, 备注. You may suggest generic components as rows, but leave inspection results blank and checkboxes false; do not invent the user's hardware, faults, completed checks, or repairs. For a table-only request return title and goal as null and copy currentState verbatim. Adding a record-keeping tool is not factual progress on the Object. This is a proposal: never claim a table has already been created. Only user confirmation can create it.
 You have no web access. Use only the provided Object data.
 
-Checklist hierarchy:
-- Checklist items may contain one level of children. A top-level item may group several concrete child steps. Never create grandchildren.
-- Use children only when a top-level item represents a meaningful phase/group containing multiple concrete executable steps. Keep simple plans flat.
+Checklist granularity and hierarchy:
+- Checklist items are real-world progress checkpoints / milestones a person would actually pause between and check off — NOT a how-to guide, SOP, tips/warnings, or micro-motions inside one continuous hands-on activity. Keep simple Objects concise and flat (roughly 1-3 checkpoints); normal multi-session Objects roughly 3-7 checkpoints.
+- Checklist items may contain one level of children. Default to flat; use children ONLY when a top-level item represents a genuinely complex multi-session phase containing distinct deliverables. Never use children for simple Objects, and never create grandchildren.
 - A parent with children has derived completion; keep a parent's completed consistent with its children in your proposal.
 - changeType is exactly one of "keep", "modify", or "add" (lowercase). sourceItemId preserves an existing item for "keep" or "modify". New items use changeType "add" and sourceItemId null. Existing items you no longer want go in removedItemIds.
 - Do not invent database ids.
