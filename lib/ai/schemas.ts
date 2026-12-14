@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { columnTypeSchema, currencyCodeSchema, parseCellValue, TABLE_LIMITS } from "@/lib/tables/model";
+import { estimatedMinutesSchema } from "@/lib/estimates/model";
 import { REFERENCE_NOTE_MAX_LENGTH } from "@/lib/notes/markdown";
 import type { RecurrenceFormInput } from "@/lib/types/object";
 import type { CreateObjectDraft, DraftTable } from "./types";
@@ -15,12 +16,14 @@ export const aiMessageSchema = z.object({
 export const draftChecklistChildSchema = z.object({
   title: z.string(),
   completed: z.boolean(),
+  estimatedMinutes: estimatedMinutesSchema.optional().default(null),
 });
 
 /** Top-level draft item carrying at most one level of children. */
 export const draftChecklistItemSchema = z.object({
   title: z.string(),
   completed: z.boolean(),
+  estimatedMinutes: estimatedMinutesSchema.optional().default(null),
   children: z.array(draftChecklistChildSchema).default([]),
 });
 
@@ -87,10 +90,15 @@ export const chatRequestSchema = z
   );
 
 /** Model-output draft shape: nested checklist with title + children (no IDs/positions). */
-const chatDraftChildSchema = z.object({ title: z.string(), completed: z.boolean().default(false) });
+const chatDraftChildSchema = z.object({
+  title: z.string(),
+  completed: z.boolean().default(false),
+  estimatedMinutes: estimatedMinutesSchema.optional(),
+});
 const chatDraftChecklistItemSchema = z.object({
   title: z.string(),
   completed: z.boolean().default(false),
+  estimatedMinutes: estimatedMinutesSchema.optional(),
   children: z.array(chatDraftChildSchema).default([]),
 });
 
@@ -229,11 +237,13 @@ export function normalizeLegacyDraft(value: unknown): unknown {
 const finalizeChildSchema = z.object({
   title: z.string().max(300),
   completed: z.boolean(),
+  estimatedMinutes: estimatedMinutesSchema.optional().default(null),
 });
 
 const finalizeChecklistItemSchema = z.object({
   title: z.string().max(300),
   completed: z.boolean(),
+  estimatedMinutes: estimatedMinutesSchema.optional().default(null),
   children: z.array(finalizeChildSchema).max(10).default([]),
 });
 
@@ -322,11 +332,13 @@ export const finalizeRequestSchema = z.object({
 export interface NormalizedChecklistChild {
   title: string;
   completed: boolean;
+  estimatedMinutes?: number | null;
 }
 
 export interface NormalizedChecklistItem {
   title: string;
   completed: boolean;
+  estimatedMinutes?: number | null;
   children: NormalizedChecklistChild[];
 }
 
@@ -356,9 +368,18 @@ export function normalizeDraft(draft: CreateObjectDraft): NormalizedDraft | null
     const parentTitle = item.title.trim();
     if (!parentTitle) continue;
     const children = (item.children ?? [])
-      .map((child) => ({ title: child.title.trim(), completed: child.completed }))
+      .map((child) => ({
+        title: child.title.trim(),
+        completed: child.completed,
+        ...(child.estimatedMinutes != null ? { estimatedMinutes: child.estimatedMinutes } : {}),
+      }))
       .filter((child) => child.title.length > 0);
-    checklist.push({ title: parentTitle, completed: item.completed, children });
+    checklist.push({
+      title: parentTitle,
+      completed: item.completed,
+      ...(children.length === 0 && item.estimatedMinutes != null ? { estimatedMinutes: item.estimatedMinutes } : {}),
+      children,
+    });
   }
 
   if (!title || !goal || !currentState || !nextAction) {

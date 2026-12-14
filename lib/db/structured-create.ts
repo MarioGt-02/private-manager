@@ -14,7 +14,7 @@ export interface StructuredCreateInput {
   goal: string;
   currentState: string;
   nextAction: string;
-  checklist: { title: string; completed: boolean; children: { title: string; completed: boolean }[] }[];
+  checklist: { title: string; completed: boolean; estimatedMinutes?: number | null; children: { title: string; completed: boolean; estimatedMinutes?: number | null }[] }[];
   /** Complete, already-validated recurrence; null for a non-recurring Object. */
   recurrence: RecurrenceFormInput | null;
   /** One validated table or null. V1 allows at most one from the AI. */

@@ -4,6 +4,7 @@ import { useState, type ClipboardEvent, type ReactNode } from "react";
 import type { CreateObjectDraft, DraftChecklistItem } from "@/lib/ai/types";
 import type { CategoryOption } from "@/lib/categories/suggestion";
 import { formInputToDraftRecurrence, recurrenceToFormInput } from "@/lib/ai/draft";
+import { formatEstimatedDuration, parseEstimatedDuration, validateEstimatedMinutes } from "@/lib/estimates/time";
 import { hasRichHtmlStructure, htmlToMarkdown, REFERENCE_NOTE_MAX_LENGTH } from "@/lib/notes/markdown";
 import { MarkdownContent } from "@/components/notes/MarkdownContent";
 import { DraftRecurrenceEditor } from "./DraftRecurrenceEditor";
@@ -72,7 +73,9 @@ export function ObjectDraftPreview({
   function addChild(parentIndex: number) {
     updateChecklist(
       draft.checklist.map((item, i) =>
-        i === parentIndex ? { ...item, children: [...item.children, { title: "", completed: false }] } : item,
+        i === parentIndex
+          ? { ...item, estimatedMinutes: null, children: [...item.children, { title: "", completed: false, estimatedMinutes: null }] }
+          : item,
       ),
     );
   }
@@ -96,6 +99,13 @@ export function ObjectDraftPreview({
   const canCreate =
     [draft.title, draft.goal, draft.currentState, draft.nextAction].every((value) => value.trim()) &&
     recurrenceValid;
+
+  const estimatedTotal = draft.checklist.reduce((sum, item) => {
+    if (item.children.length > 0) {
+      return sum + item.children.reduce((childSum, child) => childSum + (child.estimatedMinutes ?? 0), 0);
+    }
+    return sum + (item.estimatedMinutes ?? 0);
+  }, 0);
 
   return (
     <fieldset disabled={isCreating} className="flex min-w-0 flex-col gap-5">
@@ -204,7 +214,14 @@ export function ObjectDraftPreview({
 
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Checklist</span>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Checklist</span>
+            {estimatedTotal > 0 && (
+              <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-blue-700">
+                ⏱ {formatEstimatedDuration(estimatedTotal)}
+              </span>
+            )}
+          </div>
           <div className="flex items-center gap-3">
             {draft.checklist.length > 0 && (
               <button type="button" disabled={isCreating} onClick={() => updateChecklist([])} className="text-xs font-medium text-slate-400 hover:text-slate-600 disabled:opacity-40">
@@ -240,6 +257,14 @@ export function ObjectDraftPreview({
                   placeholder="Checklist item"
                   className="min-w-0 flex-1 rounded-md border border-slate-200 px-2 py-1 text-sm text-slate-700 outline-none focus:border-indigo-400"
                 />
+                {item.children.length === 0 && (
+                  <DraftEstimateInput
+                    ariaLabel={`Estimated duration for item ${index + 1}`}
+                    minutes={item.estimatedMinutes ?? null}
+                    disabled={isCreating}
+                    onChange={(estimatedMinutes) => updateTop(index, { estimatedMinutes })}
+                  />
+                )}
                 <button type="button" disabled={isCreating} onClick={() => addChild(index)} aria-label={`Add sub-item to ${item.title || "item"}`} className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-600">↳</button>
                 <button type="button" onClick={() => removeTop(index)} aria-label="Remove checklist item" className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-600">×</button>
               </div>
@@ -262,6 +287,12 @@ export function ObjectDraftPreview({
                         aria-label={`Draft sub-item ${childIndex + 1}`}
                         placeholder="Sub-item"
                         className="min-w-0 flex-1 rounded-md border border-slate-200 px-2 py-1 text-sm text-slate-700 outline-none focus:border-indigo-400"
+                      />
+                      <DraftEstimateInput
+                        ariaLabel={`Estimated duration for sub-item ${childIndex + 1}`}
+                        minutes={child.estimatedMinutes ?? null}
+                        disabled={isCreating}
+                        onChange={(estimatedMinutes) => updateChild(index, childIndex, { estimatedMinutes })}
                       />
                       <button type="button" onClick={() => removeChild(index, childIndex)} aria-label="Remove sub-item" className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-600">×</button>
                     </li>
@@ -290,5 +321,58 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
       {children}
     </label>
+  );
+}
+
+function DraftEstimateInput({
+  minutes,
+  disabled,
+  ariaLabel,
+  onChange,
+}: {
+  minutes: number | null;
+  disabled: boolean;
+  ariaLabel: string;
+  onChange: (minutes: number | null) => void;
+}) {
+  const formatted = minutes != null ? formatEstimatedDuration(minutes) : "";
+  const [text, setText] = useState(formatted);
+  const [focused, setFocused] = useState(false);
+
+  function commit(raw: string) {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      onChange(null);
+      setText("");
+      return;
+    }
+    try {
+      const next = /^\d+$/.test(trimmed)
+        ? validateEstimatedMinutes(Number(trimmed))
+        : parseEstimatedDuration(trimmed, { allowClear: true });
+      onChange(next);
+      setText(next != null ? formatEstimatedDuration(next) : "");
+    } catch {
+      setText(formatted);
+    }
+  }
+
+  return (
+    <input
+      type="text"
+      aria-label={ariaLabel}
+      disabled={disabled}
+      placeholder="Est."
+      title="Estimated work time (e.g. 15m, 2h, 1h 30m)"
+      value={focused ? text : formatted}
+      onFocus={() => { setText(formatted); setFocused(true); }}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={() => { setFocused(false); commit(text); }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") { event.preventDefault(); commit(text); event.currentTarget.blur(); }
+        if (event.key === "Escape") { setText(formatted); setFocused(false); event.currentTarget.blur(); }
+      }}
+      className="w-16 shrink-0 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-right text-xs tabular-nums text-slate-600 placeholder:text-slate-300 outline-none focus:border-indigo-400 focus:bg-white"
+    />
   );
 }

@@ -56,10 +56,11 @@ const chatResponseFormat = {
               currentState: { type: "string" }, nextAction: { type: "string" },
               checklist: { type: "array", items: {
                 type: "object", additionalProperties: false,
-                required: ["title", "children"],
+                required: ["title", "estimatedMinutes", "children"],
                 properties: {
                   title: { type: "string" },
-                  children: { type: "array", items: { type: "object", additionalProperties: false, required: ["title"], properties: { title: { type: "string" } } } },
+                  estimatedMinutes: { anyOf: [{ type: "integer" }, { type: "null" }] },
+                  children: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "estimatedMinutes"], properties: { title: { type: "string" }, estimatedMinutes: { anyOf: [{ type: "integer" }, { type: "null" }] } } } },
                 },
               } },
               recurrence: { anyOf: [{ type: "null" }, {
@@ -237,11 +238,19 @@ export async function POST(request: Request) {
       return {
         ...fields,
         categoryId: resolveCategorySuggestion(suggestedCategoryName, categories)?.id ?? null,
-        checklist: checklist.map((item) => ({
-          title: item.title,
-          completed: item.completed,
-          children: (item.children ?? []).map((child) => ({ title: child.title, completed: child.completed })),
-        })),
+        checklist: checklist.map((item) => {
+          const children = (item.children ?? []).map((child) => ({
+            title: child.title,
+            completed: child.completed,
+            estimatedMinutes: child.estimatedMinutes ?? null,
+          }));
+          return {
+            title: item.title,
+            completed: item.completed,
+            estimatedMinutes: children.length > 0 ? null : (item.estimatedMinutes ?? null),
+            children,
+          };
+        }),
         referenceNote: referenceNote?.trim() ? referenceNote.replace(/\r\n?/g, "\n").trimEnd() : null,
         recurrence: recurrence ?? null,
         table: table ? normalizeDraftTable(table) : null,

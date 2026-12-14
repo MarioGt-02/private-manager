@@ -32,10 +32,11 @@ const format = {
       referenceNote: { anyOf: [{ type: "string" }, { type: "null" }] },
       checklist: { type: "array", items: {
         type: "object", additionalProperties: false,
-        required: ["title", "children"],
+        required: ["title", "estimatedMinutes", "children"],
         properties: {
           title: { type: "string" },
-          children: { type: "array", items: { type: "object", additionalProperties: false, required: ["title"], properties: { title: { type: "string" } } } },
+          estimatedMinutes: { anyOf: [{ type: "integer" }, { type: "null" }] },
+          children: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "estimatedMinutes"], properties: { title: { type: "string" }, estimatedMinutes: { anyOf: [{ type: "integer" }, { type: "null" }] } } } },
         },
       } },
       recurrence: { anyOf: [{ type: "null" }, {
@@ -138,7 +139,19 @@ export async function POST(request: Request) {
         currentState: draft.currentState,
         nextAction: draft.nextAction,
         categoryId,
-        checklist: draft.checklist.map((item) => ({ title: item.title, completed: item.completed, children: (item.children ?? []).map((child) => ({ title: child.title, completed: child.completed })) })),
+        checklist: draft.checklist.map((item) => {
+          const children = (item.children ?? []).map((child) => ({
+            title: child.title,
+            completed: child.completed,
+            estimatedMinutes: child.estimatedMinutes ?? null,
+          }));
+          return {
+            title: item.title,
+            completed: item.completed,
+            estimatedMinutes: children.length > 0 ? null : (item.estimatedMinutes ?? null),
+            children,
+          };
+        }),
         referenceNote: draft.referenceNote?.trim() ? draft.referenceNote.replace(/\r\n?/g, "\n").trimEnd() : null,
         recurrence: draft.recurrence ?? null,
         table: draft.table ? normalizeDraftTable(draft.table) : null,

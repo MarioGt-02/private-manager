@@ -17,12 +17,14 @@ export interface AIConversationMessage {
 export interface DraftChecklistChild {
   title: string;
   completed: boolean;
+  estimatedMinutes?: number | null;
 }
 
 /** A top-level draft checklist item that may carry one level of children. */
 export interface DraftChecklistItem {
   title: string;
   completed: boolean;
+  estimatedMinutes?: number | null;
   children: DraftChecklistChild[];
 }
 

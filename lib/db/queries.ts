@@ -234,7 +234,8 @@ export async function getObject(id: string): Promise<ManagedObject | null> {
 export interface CreateObjectChecklistInput {
   title: string;
   completed: boolean;
-  children?: { title: string; completed: boolean }[];
+  estimatedMinutes?: number | null;
+  children?: { title: string; completed: boolean; estimatedMinutes?: number | null }[];
 }
 
 export interface CreateObjectInput {
@@ -286,12 +287,29 @@ export async function insertObjectWithChecklist(
     .values({ id, title, goal, currentState, nextAction, status, categoryId, referenceNote: referenceNote?.trim() ? referenceNote.replace(/\r\n?/g, "\n").trimEnd() : null, position: (last[0]?.position ?? -1) + 1 });
 
   if (checklist.length > 0) {
-    const rows: { id: string; objectId: string; parentId: string | null; title: string; completed: boolean; position: number }[] = [];
+    const rows: { id: string; objectId: string; parentId: string | null; title: string; completed: boolean; estimatedMinutes: number | null; position: number }[] = [];
     for (const [ti, item] of checklist.entries()) {
       const parentId = randomUUID();
-      rows.push({ id: parentId, objectId: id, parentId: null, title: item.title, completed: item.completed, position: ti });
-      for (const [ci, child] of (item.children ?? []).entries()) {
-        rows.push({ id: randomUUID(), objectId: id, parentId, title: child.title, completed: child.completed, position: ci });
+      const children = item.children ?? [];
+      rows.push({
+        id: parentId,
+        objectId: id,
+        parentId: null,
+        title: item.title,
+        completed: item.completed,
+        estimatedMinutes: children.length > 0 ? null : (item.estimatedMinutes ?? null),
+        position: ti,
+      });
+      for (const [ci, child] of children.entries()) {
+        rows.push({
+          id: randomUUID(),
+          objectId: id,
+          parentId,
+          title: child.title,
+          completed: child.completed,
+          estimatedMinutes: child.estimatedMinutes ?? null,
+          position: ci,
+        });
       }
     }
     await tx.insert(checklistItems).values(rows);

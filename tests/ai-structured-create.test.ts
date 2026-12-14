@@ -160,12 +160,16 @@ describe("Structured draft persistence", () => {
     expect((await getObjectTables(object.id))!).toHaveLength(1);
   });
 
-  it("persists referenceNote alongside table and checklist atomically", async () => {
+  it("persists referenceNote, table and leaf estimatedMinutes atomically", async () => {
     const guide = "## 阶段一：车顶铲膜\n- 保持 **15°–20°** 低角度\n> 注意隔热";
     const response = await finalize(request({
       draft: {
         ...baseDraft,
         title: "整车漆面深度修复",
+        checklist: [
+          { title: "车顶铲膜除胶", completed: false, estimatedMinutes: 120, children: [] },
+          { title: "抛光阶段", completed: false, estimatedMinutes: 500, children: [{ title: "F6.01 抛光", completed: false, estimatedMinutes: 165 }] },
+        ],
         table: maintenanceTable,
         referenceNote: guide,
       },
@@ -174,6 +178,12 @@ describe("Structured draft persistence", () => {
     const { object } = await response.json();
     expect(object.referenceNote).toBe(guide);
     expect((await getObjectTables(object.id))!).toHaveLength(1);
+    const leaf1 = object.checklist.find((i: { title: string }) => i.title === "车顶铲膜除胶");
+    const parent = object.checklist.find((i: { title: string }) => i.title === "抛光阶段");
+    const child = object.checklist.find((i: { title: string }) => i.title === "F6.01 抛光");
+    expect(leaf1.estimatedMinutes).toBe(120);
+    expect(parent.estimatedMinutes).toBeNull();
+    expect(child.estimatedMinutes).toBe(165);
   });
 
   it("keeps the deterministic Next Action derived from the checklist", async () => {

@@ -72,10 +72,16 @@ describe("Quick Create endpoint", () => {
     expect(await db.select().from(schema.objects)).toHaveLength(0);
   });
 
-  it("extracts referenceNote, table and recurrence from rich pasted guides without persisting", async () => {
+  it("extracts referenceNote, table, estimatedMinutes and recurrence from rich pasted guides without persisting", async () => {
     mocks.response.mockResolvedValueOnce(output({
       ...validDraft,
       title: "整车漆面深度修复与封体养护",
+      checklist: [
+        { title: "车顶铲膜与保鲜膜湿敷除胶", estimatedMinutes: 120, children: [] },
+        { title: "全车火山泥深度去污", estimatedMinutes: 55, children: [] },
+        { title: "遮蔽保护与抛光还原", estimatedMinutes: 999, children: [{ title: "遮蔽与抛光", estimatedMinutes: 165 }] },
+        { title: "封体锁光", estimatedMinutes: 15, children: [] },
+      ],
       referenceNote: "## 阶段一：车顶铲膜\n- 温度 **16–20°C**\n> 切勿定点烘烤",
       table: {
         title: "施工前物品清点",
@@ -89,12 +95,18 @@ describe("Quick Create endpoint", () => {
       recurrence: null,
     }));
 
-    const response = await quick(request({ text: "施工前物品清点：FOSHIO塑料铲刀... 阶段一：车顶铲膜..." }));
+    const response = await quick(request({ text: "施工前物品清点：FOSHIO塑料铲刀... 阶段一：车顶铲膜（约 1.5–2.5 小时）..." }));
     expect(response.status).toBe(200);
     const data = await response.json();
     expect(data.draft.referenceNote).toContain("## 阶段一：车顶铲膜");
     expect(data.draft.table.title).toBe("施工前物品清点");
     expect(data.draft.table.rows[0].cells).toEqual(["撕膜除胶", "FOSHIO 塑料铲刀", "false"]);
+    expect(data.draft.checklist[0].estimatedMinutes).toBe(120);
+    expect(data.draft.checklist[1].estimatedMinutes).toBe(55);
+    // Parent with children always clears estimatedMinutes; child keeps it.
+    expect(data.draft.checklist[2].estimatedMinutes).toBeNull();
+    expect(data.draft.checklist[2].children[0].estimatedMinutes).toBe(165);
+    expect(data.draft.checklist[3].estimatedMinutes).toBe(15);
     expect(await db.select().from(schema.objects)).toHaveLength(0);
   });
 
