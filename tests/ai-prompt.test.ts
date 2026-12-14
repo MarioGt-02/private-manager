@@ -69,6 +69,13 @@ describe("AI prompts — checklist checkpoint granularity", () => {
     const quick = QUICK_CREATE_SYSTEM_PROMPT.toLowerCase();
     expect(quick).toContain("not a step-by-step tutorial, sop, or how-to tips/warnings");
     expect(quick).toContain("0-3 short flat items");
+    expect(quick).toContain("referencenote");
+    expect(quick).toContain("do not throw them away");
+    expect(quick).toContain("extract a table whenever the user's text contains a natural list");
+
+    const create = CREATE_OBJECT_SYSTEM_PROMPT.toLowerCase();
+    expect(create).toContain("reference note (optional)");
+    expect(create).toContain("do not discard the user's rich details");
 
     const replan = REPLAN_PROMPT.toLowerCase();
     expect(replan).toContain("not a how-to guide, sop, tips/warnings, or micro-motions");

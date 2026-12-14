@@ -245,6 +245,7 @@ export interface CreateObjectInput {
   nextAction?: string;
   status?: ObjectStatus;
   checklist?: CreateObjectChecklistInput[];
+  referenceNote?: string | null;
   activityContent?: string;
 }
 
@@ -266,6 +267,7 @@ export async function insertObjectWithChecklist(
     nextAction = "",
     status = "idea",
     checklist = [],
+    referenceNote = null,
     activityContent = "Object created.",
   } = input;
 
@@ -281,7 +283,7 @@ export async function insertObjectWithChecklist(
     .limit(1);
   await tx
     .insert(objects)
-    .values({ id, title, goal, currentState, nextAction, status, categoryId, position: (last[0]?.position ?? -1) + 1 });
+    .values({ id, title, goal, currentState, nextAction, status, categoryId, referenceNote: referenceNote?.trim() ? referenceNote.replace(/\r\n?/g, "\n").trimEnd() : null, position: (last[0]?.position ?? -1) + 1 });
 
   if (checklist.length > 0) {
     const rows: { id: string; objectId: string; parentId: string | null; title: string; completed: boolean; position: number }[] = [];

@@ -4,7 +4,7 @@ import { getOpenAIClient } from "@/lib/ai/openai";
 import { getCategoryOptions } from "@/lib/db/categories";
 import { resolveCategorySuggestion } from "@/lib/categories/suggestion";
 import { CREATE_OBJECT_MODEL, OPENAI_REASONING_EFFORT, OPENAI_STORE, QUICK_CREATE_SYSTEM_PROMPT } from "@/lib/ai/prompts";
-import { normalizeLegacyDraft, quickCreateRequestSchema, quickCreateResponseSchema } from "@/lib/ai/schemas";
+import { normalizeDraftTable, normalizeLegacyDraft, quickCreateRequestSchema, quickCreateResponseSchema } from "@/lib/ai/schemas";
 import { classifyAIError, errorResponse, statusForCode } from "@/lib/errors/server";
 import { newRequestId, toValidationIssues } from "@/lib/errors/serialize";
 import { ERROR_MESSAGES } from "@/lib/errors/types";
@@ -22,13 +22,14 @@ const format = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["title", "goal", "currentState", "nextAction", "checklist", "suggestedCategoryName"],
+    required: ["title", "goal", "currentState", "nextAction", "checklist", "suggestedCategoryName", "referenceNote", "recurrence", "table"],
     properties: {
       title: { type: "string" },
       goal: { type: "string" },
       currentState: { type: "string" },
       nextAction: { type: "string" },
       suggestedCategoryName: { anyOf: [{ type: "string" }, { type: "null" }] },
+      referenceNote: { anyOf: [{ type: "string" }, { type: "null" }] },
       checklist: { type: "array", items: {
         type: "object", additionalProperties: false,
         required: ["title", "children"],
@@ -37,6 +38,41 @@ const format = {
           children: { type: "array", items: { type: "object", additionalProperties: false, required: ["title"], properties: { title: { type: "string" } } } },
         },
       } },
+      recurrence: { anyOf: [{ type: "null" }, {
+        type: "object", additionalProperties: false,
+        required: ["frequency", "interval", "basis", "nextDate"],
+        properties: {
+          frequency: { anyOf: [{ type: "string", enum: ["daily", "weekly", "monthly", "yearly"] }, { type: "null" }] },
+          interval: { anyOf: [{ type: "integer" }, { type: "null" }] },
+          basis: { anyOf: [{ type: "string", enum: ["scheduled_date", "completion_date"] }, { type: "null" }] },
+          nextDate: { anyOf: [{ type: "string" }, { type: "null" }] },
+        },
+      }] },
+      table: { anyOf: [{ type: "null" }, {
+        type: "object", additionalProperties: false,
+        required: ["title", "columns", "rows"],
+        properties: {
+          title: { type: "string" },
+          columns: { type: "array", items: {
+            type: "object", additionalProperties: false,
+            required: ["name", "type", "currency", "carryForward"],
+            properties: {
+              name: { type: "string" },
+              type: { type: "string", enum: ["text", "number", "date", "currency", "checkbox"] },
+              currency: { anyOf: [{ type: "string" }, { type: "null" }] },
+              carryForward: { type: "boolean" },
+            },
+          } },
+          rows: { type: "array", items: {
+            type: "object", additionalProperties: false,
+            required: ["carryForward", "cells"],
+            properties: {
+              carryForward: { type: "boolean" },
+              cells: { type: "array", items: { anyOf: [{ type: "string" }, { type: "null" }] } },
+            },
+          } },
+        },
+      }] },
     },
   },
 };
@@ -103,6 +139,9 @@ export async function POST(request: Request) {
         nextAction: draft.nextAction,
         categoryId,
         checklist: draft.checklist.map((item) => ({ title: item.title, completed: item.completed, children: (item.children ?? []).map((child) => ({ title: child.title, completed: child.completed })) })),
+        referenceNote: draft.referenceNote?.trim() ? draft.referenceNote.replace(/\r\n?/g, "\n").trimEnd() : null,
+        recurrence: draft.recurrence ?? null,
+        table: draft.table ? normalizeDraftTable(draft.table) : null,
       },
       categories,
     });

@@ -67,6 +67,7 @@ export async function POST(request: Request) {
       currentState: normalized.currentState,
       nextAction: normalized.nextAction,
       checklist: normalized.checklist,
+      referenceNote: normalized.referenceNote,
       recurrence: parsed.data.draft.recurrence ? toRecurrenceFormInput(parsed.data.draft.recurrence) : null,
       table: parsed.data.draft.table ? normalizeDraftTable(parsed.data.draft.table) : null,
       activityContent: "Object created with AI assistance.",

@@ -19,6 +19,7 @@ export interface StructuredCreateInput {
   recurrence: RecurrenceFormInput | null;
   /** One validated table or null. V1 allows at most one from the AI. */
   table: DraftTable | null;
+  referenceNote?: string | null;
   activityContent?: string;
 }
 
@@ -39,6 +40,7 @@ export async function createStructuredObject(input: StructuredCreateInput): Prom
       nextAction: input.nextAction,
       status: "idea",
       checklist: input.checklist,
+      referenceNote: input.referenceNote ?? null,
       activityContent: input.activityContent ?? "Object created with AI assistance.",
     });
 

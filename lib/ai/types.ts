@@ -70,6 +70,7 @@ export interface CreateObjectDraft {
   /** May be incomplete while clarifying; complete and valid before finalize. */
   recurrence?: DraftRecurrence | null;
   table?: DraftTable | null;
+  referenceNote?: string | null;
 }
 
 export type CreateObjectPhase = "clarifying" | "proposal";

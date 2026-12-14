@@ -64,8 +64,37 @@ describe("Quick Create endpoint", () => {
     expect(data.draft.title).toBe("Buy BMW G310 R");
     expect(data.draft.categoryId).toBe(resolveVehiclesId(await getCategoryOptions()));
     expect(data.draft).not.toHaveProperty("suggestedCategoryName");
+    expect(data.draft.referenceNote).toBeNull();
+    expect(data.draft.table).toBeNull();
+    expect(data.draft.recurrence).toBeNull();
     expect(data.categories).toEqual(await getCategoryOptions());
     expect(mocks.response).toHaveBeenCalledTimes(1);
+    expect(await db.select().from(schema.objects)).toHaveLength(0);
+  });
+
+  it("extracts referenceNote, table and recurrence from rich pasted guides without persisting", async () => {
+    mocks.response.mockResolvedValueOnce(output({
+      ...validDraft,
+      title: "整车漆面深度修复与封体养护",
+      referenceNote: "## 阶段一：车顶铲膜\n- 温度 **16–20°C**\n> 切勿定点烘烤",
+      table: {
+        title: "施工前物品清点",
+        columns: [
+          { name: "分类", type: "text", currency: null, carryForward: false },
+          { name: "物品", type: "text", currency: null, carryForward: false },
+          { name: "已备齐", type: "checkbox", currency: null, carryForward: false },
+        ],
+        rows: [{ carryForward: false, cells: ["撕膜除胶", "FOSHIO 塑料铲刀", "false"] }],
+      },
+      recurrence: null,
+    }));
+
+    const response = await quick(request({ text: "施工前物品清点：FOSHIO塑料铲刀... 阶段一：车顶铲膜..." }));
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.draft.referenceNote).toContain("## 阶段一：车顶铲膜");
+    expect(data.draft.table.title).toBe("施工前物品清点");
+    expect(data.draft.table.rows[0].cells).toEqual(["撕膜除胶", "FOSHIO 塑料铲刀", "false"]);
     expect(await db.select().from(schema.objects)).toHaveLength(0);
   });
 

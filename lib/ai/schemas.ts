@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { columnTypeSchema, currencyCodeSchema, parseCellValue, TABLE_LIMITS } from "@/lib/tables/model";
+import { REFERENCE_NOTE_MAX_LENGTH } from "@/lib/notes/markdown";
 import type { RecurrenceFormInput } from "@/lib/types/object";
 import type { CreateObjectDraft, DraftTable } from "./types";
 
@@ -66,6 +67,7 @@ export const createObjectDraftSchema = z.object({
   checklist: z.array(draftChecklistItemSchema),
   recurrence: draftRecurrenceSchema.nullable().default(null),
   table: draftTableSchema.nullable().default(null),
+  referenceNote: z.string().nullable().optional().default(null),
 });
 
 export const chatRequestSchema = z
@@ -105,6 +107,7 @@ export const chatResponseSchema = z.object({
       checklist: z.array(chatDraftChecklistItemSchema),
       recurrence: draftRecurrenceSchema.nullable().default(null),
       table: draftTableSchema.nullable().default(null),
+      referenceNote: z.string().nullable().optional().default(null),
     })
     .nullable(),
 });
@@ -120,6 +123,9 @@ export const quickCreateResponseSchema = z.object({
   nextAction: z.string(),
   suggestedCategoryName: z.string().nullable().default(null),
   checklist: z.array(chatDraftChecklistItemSchema),
+  recurrence: draftRecurrenceSchema.nullable().optional().default(null),
+  table: draftTableSchema.nullable().optional().default(null),
+  referenceNote: z.string().nullable().optional().default(null),
 });
 
 /**
@@ -195,6 +201,7 @@ function extractFlatDraft(response: Record<string, unknown>): Record<string, unk
     checklist: response.checklist.map(normalizeChecklistItem),
     recurrence: response.recurrence ?? null,
     table: response.table ?? null,
+    referenceNote: typeof response.referenceNote === "string" ? response.referenceNote : null,
   };
 }
 
@@ -292,6 +299,7 @@ export const finalizeDraftSchema = z
     checklist: z.array(finalizeChecklistItemSchema).max(20),
     recurrence: finalizeRecurrenceSchema.nullable().default(null),
     table: finalizeTableSchema.nullable().default(null),
+    referenceNote: z.string().max(REFERENCE_NOTE_MAX_LENGTH).nullable().optional().default(null),
   })
   .superRefine((draft, ctx) => {
     const total = draft.checklist.reduce(
@@ -328,6 +336,7 @@ export interface NormalizedDraft {
   currentState: string;
   nextAction: string;
   checklist: NormalizedChecklistItem[];
+  referenceNote: string | null;
 }
 
 /**
@@ -339,6 +348,8 @@ export function normalizeDraft(draft: CreateObjectDraft): NormalizedDraft | null
   const goal = draft.goal.trim();
   const currentState = draft.currentState.trim();
   const nextAction = draft.nextAction.trim();
+  const rawReference = draft.referenceNote ?? "";
+  const referenceNote = rawReference.trim() ? rawReference.replace(/\r\n?/g, "\n").trimEnd() : null;
 
   const checklist: NormalizedChecklistItem[] = [];
   for (const item of draft.checklist) {
@@ -354,7 +365,7 @@ export function normalizeDraft(draft: CreateObjectDraft): NormalizedDraft | null
     return null;
   }
 
-  return { title, goal, currentState, nextAction, checklist };
+  return { title, goal, currentState, nextAction, checklist, referenceNote };
 }
 
 /** Trim and canonicalise an AI/client table draft: null cells become "", flags become booleans. */

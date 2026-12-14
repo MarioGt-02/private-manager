@@ -1,9 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type ClipboardEvent } from "react";
 import { WorkspaceDialog } from "@/components/ui/WorkspaceDialog";
 import { ObjectDraftPreview } from "./ObjectDraftPreview";
 import { ErrorDetails } from "@/components/ui/ErrorDetails";
 import { localError, parseErrorDetail } from "@/lib/errors/client";
+import { hasRichHtmlStructure, htmlToMarkdown } from "@/lib/notes/markdown";
 import type { ErrorDetail } from "@/lib/errors/types";
 import type { CreateObjectDraft } from "@/lib/ai/types";
 import type { ManagedObject } from "@/lib/types/object";
@@ -19,6 +20,18 @@ export function QuickCreateDialog({ open, onClose, onCreated }: { open: boolean;
   const lock = useRef(false);
 
   if (!open) return null;
+
+  function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const html = event.clipboardData.getData("text/html");
+    const plain = event.clipboardData.getData("text/plain");
+    if (!html || !hasRichHtmlStructure(html)) return;
+    const converted = htmlToMarkdown(html);
+    if (!converted || converted === plain.replace(/\r\n?/g, "\n").trim()) return;
+    event.preventDefault();
+    const start = event.currentTarget.selectionStart ?? text.length;
+    const end = event.currentTarget.selectionEnd ?? text.length;
+    setText((text.slice(0, start) + converted + text.slice(end)).slice(0, 20000));
+  }
 
   async function generate() {
     if (lock.current || !text.trim()) return;
@@ -100,7 +113,7 @@ export function QuickCreateDialog({ open, onClose, onCreated }: { open: boolean;
           <div className="space-y-3">
             <label className="block text-sm font-medium text-slate-700">
               Describe the whole thing in one go.
-              <textarea className="input mt-2" rows={10} maxLength={20000} value={text} disabled={generating} onChange={(event) => setText(event.target.value)} placeholder="Paste or type everything you have in mind…" />
+              <textarea className="input mt-2" rows={10} maxLength={20000} value={text} disabled={generating} onPaste={handlePaste} onChange={(event) => setText(event.target.value)} placeholder="Paste or type everything you have in mind…" />
             </label>
             <div className="flex justify-end">
               <button type="button" className="btn-primary" disabled={!text.trim() || generating} onClick={() => void generate()}>{generating ? "Generating…" : "Generate Object"}</button>

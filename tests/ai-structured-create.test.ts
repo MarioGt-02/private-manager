@@ -160,6 +160,22 @@ describe("Structured draft persistence", () => {
     expect((await getObjectTables(object.id))!).toHaveLength(1);
   });
 
+  it("persists referenceNote alongside table and checklist atomically", async () => {
+    const guide = "## 阶段一：车顶铲膜\n- 保持 **15°–20°** 低角度\n> 注意隔热";
+    const response = await finalize(request({
+      draft: {
+        ...baseDraft,
+        title: "整车漆面深度修复",
+        table: maintenanceTable,
+        referenceNote: guide,
+      },
+    }));
+    expect(response.status).toBe(200);
+    const { object } = await response.json();
+    expect(object.referenceNote).toBe(guide);
+    expect((await getObjectTables(object.id))!).toHaveLength(1);
+  });
+
   it("keeps the deterministic Next Action derived from the checklist", async () => {
     const draft = { ...baseDraft, checklist: [{ title: "Record mileage", completed: true, children: [] }, { title: "Buy oil", completed: false, children: [] }], nextAction: "AI text is overridden" };
     const response = await finalize(request({ draft }));

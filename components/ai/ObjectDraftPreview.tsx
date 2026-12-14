@@ -1,9 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ClipboardEvent, type ReactNode } from "react";
 import type { CreateObjectDraft, DraftChecklistItem } from "@/lib/ai/types";
 import type { CategoryOption } from "@/lib/categories/suggestion";
 import { formInputToDraftRecurrence, recurrenceToFormInput } from "@/lib/ai/draft";
+import { hasRichHtmlStructure, htmlToMarkdown, REFERENCE_NOTE_MAX_LENGTH } from "@/lib/notes/markdown";
+import { MarkdownContent } from "@/components/notes/MarkdownContent";
 import { DraftRecurrenceEditor } from "./DraftRecurrenceEditor";
 import { DraftTableEditor } from "./DraftTableEditor";
 
@@ -26,6 +28,21 @@ export function ObjectDraftPreview({
   onCreate,
   keepLabel = "Keep Discussing",
 }: ObjectDraftPreviewProps) {
+  const [refTab, setRefTab] = useState<"preview" | "write">(draft.referenceNote?.trim() ? "preview" : "write");
+
+  function handleReferencePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const html = event.clipboardData.getData("text/html");
+    const plain = event.clipboardData.getData("text/plain");
+    if (!html || !hasRichHtmlStructure(html)) return;
+    const converted = htmlToMarkdown(html);
+    if (!converted || converted === plain.replace(/\r\n?/g, "\n").trim()) return;
+    event.preventDefault();
+    const current = draft.referenceNote ?? "";
+    const start = event.currentTarget.selectionStart ?? current.length;
+    const end = event.currentTarget.selectionEnd ?? current.length;
+    updateField("referenceNote", (current.slice(0, start) + converted + current.slice(end)).slice(0, REFERENCE_NOTE_MAX_LENGTH));
+  }
+
   function updateField<K extends keyof CreateObjectDraft>(key: K, value: CreateObjectDraft[K]) {
     onChange({ ...draft, [key]: value });
   }
@@ -137,6 +154,53 @@ export function ObjectDraftPreview({
             onClick={() => updateField("table", { title: "", columns: [{ name: "Item", type: "text", currency: null, carryForward: false }], rows: [] })}>+ Add table</button>
         )}
       </Field>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Reference Note</span>
+          {draft.referenceNote != null && (
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-[11px]">
+                <button type="button" onClick={() => setRefTab("preview")}
+                  className={`rounded px-2 py-0.5 font-medium ${refTab === "preview" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"}`}>
+                  预览
+                </button>
+                <button type="button" onClick={() => setRefTab("write")}
+                  className={`rounded px-2 py-0.5 font-medium ${refTab === "write" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"}`}>
+                  编辑
+                </button>
+              </div>
+              <button type="button" disabled={isCreating} onClick={() => updateField("referenceNote", null)}
+                className="text-xs font-medium text-slate-400 hover:text-slate-600 disabled:opacity-40">
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+        {draft.referenceNote != null ? (
+          refTab === "preview" && draft.referenceNote.trim() ? (
+            <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3">
+              <MarkdownContent content={draft.referenceNote} />
+            </div>
+          ) : (
+            <textarea
+              aria-label="Draft reference note"
+              maxLength={REFERENCE_NOTE_MAX_LENGTH}
+              rows={8}
+              value={draft.referenceNote}
+              onPaste={handleReferencePaste}
+              onChange={(event) => updateField("referenceNote", event.target.value)}
+              placeholder="Markdown 教程、参数、比例、注意事项…"
+              className="input font-mono text-[13px] leading-6"
+            />
+          )
+        ) : (
+          <button type="button" className="btn-tertiary" disabled={isCreating}
+            onClick={() => { updateField("referenceNote", ""); setRefTab("write"); }}>
+            + Add reference note
+          </button>
+        )}
+      </div>
 
       <div>
         <div className="mb-2 flex items-center justify-between">

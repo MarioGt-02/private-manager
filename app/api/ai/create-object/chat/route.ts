@@ -48,9 +48,10 @@ const chatResponseFormat = {
           {
             type: "object",
             additionalProperties: false,
-            required: ["title", "goal", "currentState", "nextAction", "checklist", "suggestedCategoryName", "recurrence", "table"],
+            required: ["title", "goal", "currentState", "nextAction", "checklist", "suggestedCategoryName", "referenceNote", "recurrence", "table"],
             properties: {
               suggestedCategoryName: { anyOf: [{ type: "string" }, { type: "null" }] },
+              referenceNote: { anyOf: [{ type: "string" }, { type: "null" }] },
               title: { type: "string" }, goal: { type: "string" },
               currentState: { type: "string" }, nextAction: { type: "string" },
               checklist: { type: "array", items: {
@@ -167,6 +168,7 @@ export async function POST(request: Request) {
     suggestedCategoryName: categories.find((category) => category.id === currentDraft.categoryId)?.name ?? null,
     recurrence: currentDraft.recurrence ?? null,
     table: currentDraft.table ?? null,
+    referenceNote: currentDraft.referenceNote ?? null,
   } : null;
 
   const openaiMessages = [
@@ -231,7 +233,7 @@ export async function POST(request: Request) {
 
     const draft = result.data.draft;
     const resolvedDraft = draft ? (() => {
-      const { suggestedCategoryName, checklist, recurrence, table, ...fields } = draft;
+      const { suggestedCategoryName, checklist, recurrence, table, referenceNote, ...fields } = draft;
       return {
         ...fields,
         categoryId: resolveCategorySuggestion(suggestedCategoryName, categories)?.id ?? null,
@@ -240,6 +242,7 @@ export async function POST(request: Request) {
           completed: item.completed,
           children: (item.children ?? []).map((child) => ({ title: child.title, completed: child.completed })),
         })),
+        referenceNote: referenceNote?.trim() ? referenceNote.replace(/\r\n?/g, "\n").trimEnd() : null,
         recurrence: recurrence ?? null,
         table: table ? normalizeDraftTable(table) : null,
       };
