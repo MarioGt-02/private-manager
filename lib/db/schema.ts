@@ -79,6 +79,7 @@ export const objects = pgTable(
     previousOccurrenceId: text("previous_occurrence_id").references((): AnyPgColumn => objects.id, { onDelete: "set null" }),
     nextOccurrenceId: text("next_occurrence_id").references((): AnyPgColumn => objects.id, { onDelete: "set null" }),
     occurrenceNote: text("occurrence_note"),
+    referenceNote: text("reference_note"),
   },
   (table) => [
     index("objects_status_idx").on(table.status),

@@ -10,6 +10,7 @@ import { WorkspaceDialog } from "@/components/ui/WorkspaceDialog";
 import { CategorySelect } from "@/components/categories/CategorySelect";
 import { DependenciesSection } from "@/components/dependencies/DependenciesSection";
 import { TablesSection } from "@/components/tables/TablesSection";
+import { ReferenceNoteSection } from "@/components/notes/ReferenceNoteSection";
 import { RecurrenceControls, type RecurrenceFormInput } from "@/components/recurrence/RecurrenceControls";
 import { summarizeEstimates } from "@/lib/estimates/time";
 import { COLUMNS, type ManagedObject } from "@/lib/types/object";
@@ -30,6 +31,7 @@ interface ObjectDrawerProps {
   onOpenObject: (objectId: string) => void;
   onUpdateRecurrence: (objectId: string, config: RecurrenceFormInput | null) => Promise<void>;
   onUpdateNote: (objectId: string, note: string) => Promise<void>;
+  onUpdateReferenceNote?: (objectId: string, note: string) => Promise<void>;
   /** Refreshes the Drawer Activity list after a Table structural change. */
   onRefreshActivity: (objectId: string) => void;
   onObjectUpdated?: (object: ManagedObject) => void;
@@ -37,17 +39,19 @@ interface ObjectDrawerProps {
 export function ObjectDrawer(props: ObjectDrawerProps) {
   return props.object ? <DrawerContent key={props.object.id} {...props} object={props.object} /> : null;
 }
-function DrawerContent({ object, activityVersion, onClose, onToggleChecklist, onEditField, onAddChecklist, onRenameChecklist, onDeleteChecklist, onReorderChecklist, onApplyProgress, onApplyReplan, onLifecycle, onCategoryChange, onDeleteObject, onOpenObject, onUpdateRecurrence, onUpdateNote, onRefreshActivity, onObjectUpdated }: ObjectDrawerProps & { object: ManagedObject }) {
+function DrawerContent({ object, activityVersion, onClose, onToggleChecklist, onEditField, onAddChecklist, onRenameChecklist, onDeleteChecklist, onReorderChecklist, onApplyProgress, onApplyReplan, onLifecycle, onCategoryChange, onDeleteObject, onOpenObject, onUpdateRecurrence, onUpdateNote, onUpdateReferenceNote, onRefreshActivity, onObjectUpdated }: ObjectDrawerProps & { object: ManagedObject }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [lifecycleError, setLifecycleError] = useState("");
   const archived = !!object.archivedAt;
   const [pending, setPending] = useState(false);
-  const [revealed, setRevealed] = useState({ note: false, estimates: false, tables: false, dependencies: false, recurrence: false });
+  const [revealed, setRevealed] = useState({ note: false, reference: false, estimates: false, tables: false, dependencies: false, recurrence: false });
   const [hasTables, setHasTables] = useState(false);
   const [hasDependencies, setHasDependencies] = useState(false);
   const hasNote = !!object.occurrenceNote?.trim();
+  const hasReference = !!object.referenceNote?.trim();
   const hasEstimates = summarizeEstimates(object.checklist).hasEstimates;
   const unusedFeatures = [
+    { id: "reference" as const, label: "Reference", used: hasReference },
     { id: "note" as const, label: "Note", used: hasNote },
     { id: "estimates" as const, label: "Time estimates", used: hasEstimates },
     { id: "tables" as const, label: "Table", used: hasTables },
@@ -130,6 +134,15 @@ function DrawerContent({ object, activityVersion, onClose, onToggleChecklist, on
         <span className="mr-1 text-xs text-slate-400">Add to Object</span>
         {unusedFeatures.map((feature) => <button key={feature.id} type="button" className="btn-tertiary min-h-11 sm:min-h-8" disabled={pending} aria-label={`Add ${feature.label}`} onClick={() => setRevealed((current) => ({ ...current, [feature.id]: true }))}>+ {feature.label}</button>)}
       </div>}
+      {(hasReference || revealed.reference) && <ReferenceNoteSection
+        title={object.title}
+        value={object.referenceNote}
+        recurring={!!object.recurrence}
+        disabled={pending || archived}
+        revealEmpty={revealed.reference}
+        onSave={(value) => manual(() => (onUpdateReferenceNote ? onUpdateReferenceNote(object.id, value) : Promise.resolve()))}
+        onCancelEmpty={() => setRevealed((current) => ({ ...current, reference: false }))}
+      />}
       {(hasEstimates || revealed.estimates) && <TimeEstimates object={object} disabled={pending || archived} onPendingChange={setPending} onUpdated={(saved) => { onObjectUpdated?.(saved); onRefreshActivity(object.id); }} />}
       <TablesSection objectId={object.id} recurring={!!object.recurrence} disabled={pending || archived} refreshToken={activityVersion} hideWhenEmpty revealEmpty={revealed.tables} onContentChange={setHasTables} onActivityChange={() => onRefreshActivity(object.id)} />
       <DependenciesSection objectId={object.id} disabled={pending || archived} hideWhenEmpty revealEmpty={revealed.dependencies} onContentChange={setHasDependencies} onOpenObject={onOpenObject} />

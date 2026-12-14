@@ -33,6 +33,7 @@ import {
   reorderChecklistItemsAction,
   updateObjectRecurrenceAction,
   updateOccurrenceNoteAction,
+  updateReferenceNoteAction,
 } from "@/lib/actions/object-actions";
 import { ArchiveDrawer } from "@/components/archive/ArchiveDrawer";
 import { DataExport } from "@/components/data/DataExport";
@@ -386,6 +387,21 @@ function BoardContent({ initialObjects, initialError = null }: BoardProps) {
     }
   }
 
+  async function handleUpdateReferenceNote(objectId: string, note: string) {
+    const previous = objects.find((item) => item.id === objectId);
+    if (!previous) return;
+    const optimistic = note.trim() ? note : null;
+    setObjects((items) => items.map((item) => item.id === objectId ? { ...item, referenceNote: optimistic } : item));
+    try {
+      const saved = await updateReferenceNoteAction(objectId, note);
+      setObjects((items) => items.map((item) => item.id === objectId ? saved : item));
+      refreshActivity(objectId);
+    } catch {
+      setObjects((items) => items.map((item) => item.id === objectId ? previous : item));
+      throw new Error("Could not save reference note.");
+    }
+  }
+
   async function handleAddChecklist(objectId: string, title: string, parentId?: string | null) {
     try { const item = await addChecklistItemAction(objectId, title, parentId); refreshActivity(objectId); setObjects((items) => items.map((object) => object.id === objectId ? { ...object, checklist: withDerivedCompletion([...object.checklist, item]), nextAction: deriveNextAction([...object.checklist, item]) } : object)); } catch { throw new Error("Could not add the checklist item."); }
   }
@@ -624,6 +640,7 @@ function BoardContent({ initialObjects, initialError = null }: BoardProps) {
         onOpenObject={openDependencyObject}
         onUpdateRecurrence={handleUpdateRecurrence}
         onUpdateNote={handleUpdateNote}
+        onUpdateReferenceNote={handleUpdateReferenceNote}
         onRefreshActivity={refreshActivity}
       />
 

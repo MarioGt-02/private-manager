@@ -5,10 +5,11 @@ import { requireAuth } from "@/lib/auth/require-auth";
 import { createObject } from "@/lib/db/queries";
 import { manualCreateObjectSchema } from "@/lib/validation/manual-edit";
 
-import { createChecklistItem, deleteChecklistItem, renameChecklistItem, reorderChecklistItems, reorderObjects, updateChecklistItem, updateObjectField, updateObjectRecurrence, updateObjectStatus, updateOccurrenceNote } from "@/lib/db/queries";
+import { createChecklistItem, deleteChecklistItem, renameChecklistItem, reorderChecklistItems, reorderObjects, updateChecklistItem, updateObjectField, updateObjectRecurrence, updateObjectStatus, updateOccurrenceNote, updateReferenceNote } from "@/lib/db/queries";
 import { checklistItemMutationSchema, checklistReorderSchema, checklistTitleLimit, checklistTitleSchema, objectFieldLimits, objectReorderSchema, updateObjectFieldsSchema } from "@/lib/validation/manual-edit";
 import { isStatus } from "@/lib/types/object";
 import type { ChecklistItem } from "@/lib/types/object";
+import { REFERENCE_NOTE_MAX_LENGTH } from "@/lib/notes/markdown";
 
 export async function createManualObjectAction(input: unknown) {
   await requireAuth();
@@ -107,5 +108,12 @@ export async function updateOccurrenceNoteAction(objectId: string, note: string)
   const parsed = z.string().max(2000).safeParse(note);
   if (!parsed.success) throw new Error("Invalid note.");
   return updateOccurrenceNote(objectId, parsed.data);
+}
+
+export async function updateReferenceNoteAction(objectId: string, note: string) {
+  await requireAuth();
+  const parsed = z.string().max(REFERENCE_NOTE_MAX_LENGTH).safeParse(note);
+  if (!parsed.success) throw new Error("Invalid reference note.");
+  return updateReferenceNote(objectId, parsed.data);
 }
 

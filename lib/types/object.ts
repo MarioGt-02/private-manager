@@ -60,6 +60,7 @@ export interface ManagedObject {
   unresolvedDependencies: number;
   recurrence: RecurrenceConfig | null;
   occurrenceNote: string | null;
+  referenceNote?: string | null;
 }
 
 export interface ColumnDefinition {

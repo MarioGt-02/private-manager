@@ -41,6 +41,7 @@ const labels: Record<string, string> = {
   recurrence_reopened: "Recurring Object reopened",
   recurrence_next_cancelled: "Next occurrence cancelled",
   occurrence_note_updated: "Occurrence note updated",
+  reference_note_updated: "Reference note updated",
   table_created: "Table created",
   table_renamed: "Table renamed",
   table_deleted: "Table deleted",

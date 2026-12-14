@@ -97,6 +97,7 @@ export function toManagedObject(row: ObjectRow, items: ChecklistItem[], unresolv
         }
       : null,
     occurrenceNote: row.occurrenceNote ?? null,
+    referenceNote: row.referenceNote ?? null,
   };
 }
 
@@ -385,6 +386,7 @@ export async function generateNextOccurrence(tx: Tx, objectId: string): Promise<
     recurrenceNextDate: nextDate,
     previousOccurrenceId: current.id,
     occurrenceNote: null,
+    referenceNote: current.referenceNote ?? null,
   });
 
   const idMap = new Map<string, string>();
@@ -528,6 +530,27 @@ export async function updateOccurrenceNote(objectId: string, note: string): Prom
     if (!current) throw new Error("Object not found.");
     await tx.update(objects).set({ occurrenceNote: note, updatedAt: new Date() }).where(eq(objects.id, objectId));
     await tx.insert(objectUpdates).values({ id: randomUUID(), objectId, type: "occurrence_note_updated", content: "Updated occurrence note." });
+  });
+  const updated = await getObject(objectId);
+  if (!updated) throw new Error("Object not found.");
+  return updated;
+}
+
+/** Update the Markdown reference / guide note (copied forward on recurring Objects). */
+export async function updateReferenceNote(objectId: string, note: string): Promise<ManagedObject> {
+  const db = getDb();
+  const normalized = note.trim() ? note.replace(/\r\n?/g, "\n").trimEnd() : null;
+  await db.transaction(async (tx) => {
+    const [current] = await tx.select({ id: objects.id, referenceNote: objects.referenceNote }).from(objects).where(eq(objects.id, objectId)).for("update");
+    if (!current) throw new Error("Object not found.");
+    if ((current.referenceNote ?? null) === normalized) return;
+    await tx.update(objects).set({ referenceNote: normalized, updatedAt: new Date() }).where(eq(objects.id, objectId));
+    await tx.insert(objectUpdates).values({
+      id: randomUUID(),
+      objectId,
+      type: "reference_note_updated",
+      content: normalized ? "Updated reference note." : "Cleared reference note.",
+    });
   });
   const updated = await getObject(objectId);
   if (!updated) throw new Error("Object not found.");

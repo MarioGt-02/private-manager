@@ -17,6 +17,7 @@ vi.mock("@/lib/actions/object-actions", () => ({
   reorderChecklistItemsAction: vi.fn(),
   updateObjectRecurrenceAction: vi.fn(),
   updateOccurrenceNoteAction: vi.fn(),
+  updateReferenceNoteAction: vi.fn(),
 }));
 
 import { ObjectDrawer } from "@/components/board/ObjectDrawer";
